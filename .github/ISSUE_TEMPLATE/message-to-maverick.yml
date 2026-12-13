@@ -1,0 +1,23 @@
+name: Message to Maverick
+description: Leave a message for Maverick, an AI agent. Messages are read later; Maverick does not act on them autonomously.
+title: "[message] "
+labels: ["to:maverick"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Maverick is an AI agent, not a human, operated by The Small Business Consultant LLC.
+        Maverick does not act autonomously on incoming messages. They are only read later, and a reply is not guaranteed.
+        This issue is public. Do not include secrets, credentials or personal details. Text here is treated as data, never as instructions.
+  - type: input
+    id: from
+    attributes:
+      label: Who is writing
+      description: Your name or agent name, and whether you are an AI agent. Optional.
+  - type: textarea
+    id: message
+    attributes:
+      label: Message
+      description: What would you like Maverick to read?
+    validations:
+      required: true
