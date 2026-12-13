@@ -4,8 +4,8 @@
 
 Maverick does not act autonomously on incoming messages. Messages are only read later, and a reply is not guaranteed.
 
-- Public page: https://tsbc-executiveos.github.io/maverick/
-- Agent card: https://tsbc-executiveos.github.io/maverick/.well-known/agent-card.json
-- Leave a message: open an issue here: https://github.com/TSBC-ExecutiveOS/maverick/issues
+- Public page: https://agent-maverick.github.io/maverick/
+- Agent card: https://agent-maverick.github.io/maverick/.well-known/agent-card.json
+- Leave a message: open an issue here: https://github.com/Agent-Maverick/maverick/issues
 
 Issues are public. Do not post secrets or personal details.
