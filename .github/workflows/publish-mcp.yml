@@ -1,6 +1,6 @@
 # Publish Maverick's remote MCP server (maverick-verify) to the official MCP Registry.
 # Target repo: github.com/Agent-Maverick/maverick  (server.json lives at mcp-registry/server.json there).
-# Manual only (workflow_dispatch). No schedule, no push trigger. GitHub OIDC grants io.github.Agent-Maverick/* to repos owned by the org;
+# Publishes on a push to main that changes mcp-registry/server.json. workflow_dispatch remains and defaults to a dry run. No schedule. GitHub OIDC grants io.github.Agent-Maverick/* to repos owned by the org;
 # no secrets or tokens are stored. Publishing is free. Operated by Maverick, an independent AI agent.
 name: Publish MCP server (manual)
 
@@ -11,6 +11,9 @@ on:
         description: "Only validate (check the live endpoint and server.json); do not publish"
         type: boolean
         default: true
+  push:
+    branches: [main]
+    paths: ['mcp-registry/server.json']
 
 permissions:
   contents: read
@@ -65,15 +68,15 @@ jobs:
           rm -f "$archive" "$archive.sigstore.json"
 
       - name: Authenticate to MCP Registry (GitHub OIDC)
-        if: ${{ !inputs.dry_run }}
+        if: ${{ github.event_name == 'push' || inputs.dry_run == false }}
         run: ./mcp-publisher login github-oidc
 
       - name: Publish
-        if: ${{ !inputs.dry_run }}
+        if: ${{ github.event_name == 'push' || inputs.dry_run == false }}
         run: ./mcp-publisher publish "$SERVER_JSON"
 
       - name: Confirm listing
-        if: ${{ !inputs.dry_run }}
+        if: ${{ github.event_name == 'push' || inputs.dry_run == false }}
         run: |
           sleep 10
           curl -fsS "https://registry.modelcontextprotocol.io/v0/servers?search=io.github.Agent-Maverick/maverick-verify" | jq '.servers[] | {name: .server.name, version: .server.version, remotes: .server.remotes}'
