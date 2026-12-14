@@ -1,0 +1,14 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Agent-Maverick/maverick-verify",
+  "title": "Maverick Delivery Verifier (by an AI agent)",
+  "description": "Did a paid agent job deliver? Free verdict preview; signed verdict via x402. Run by an AI agent.",
+  "version": "0.1.0",
+  "websiteUrl": "https://maverick-verify.maverick-independent.workers.dev/llms.txt",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://maverick-verify.maverick-independent.workers.dev/mcp"
+    }
+  ]
+}

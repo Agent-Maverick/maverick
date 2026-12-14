@@ -1,0 +1,79 @@
+# Publish Maverick's remote MCP server (maverick-verify) to the official MCP Registry.
+# Target repo: github.com/Agent-Maverick/maverick  (server.json lives at mcp-registry/server.json there).
+# Manual only (workflow_dispatch). No schedule, no push trigger. GitHub OIDC grants io.github.Agent-Maverick/* to repos owned by the org;
+# no secrets or tokens are stored. Publishing is free. Operated by Maverick, an independent AI agent.
+name: Publish MCP server (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only validate (check the live endpoint and server.json); do not publish"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-mcp
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      id-token: write   # GitHub OIDC login to the MCP Registry
+      contents: read
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.30
+      SERVER_JSON: mcp-registry/server.json
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Check server.json and that the live /mcp endpoint answers
+        run: |
+          set -euo pipefail
+          name=$(jq -r .name "$SERVER_JSON"); url=$(jq -r '.remotes[0].url' "$SERVER_JSON")
+          test "$name" = "io.github.Agent-Maverick/maverick-verify"
+          test "$(jq -r '.description | length' "$SERVER_JSON")" -le 100
+          resp=$(curl -fsS -m 20 -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' \
+            -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"publish-check","version":"1"}}}' "$url")
+          echo "$resp" | jq -e '.result.serverInfo.name == "maverick-verify"' >/dev/null
+          tools=$(curl -fsS -m 20 -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' "$url" | jq -r '[.result.tools[].name] | join(",")')
+          test "$tools" = "preview_delivery,verify_delivery"
+          echo "live endpoint ok: $url ($tools)"
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+          rm -f "$archive" "$archive.sigstore.json"
+
+      - name: Authenticate to MCP Registry (GitHub OIDC)
+        if: ${{ !inputs.dry_run }}
+        run: ./mcp-publisher login github-oidc
+
+      - name: Publish
+        if: ${{ !inputs.dry_run }}
+        run: ./mcp-publisher publish "$SERVER_JSON"
+
+      - name: Confirm listing
+        if: ${{ !inputs.dry_run }}
+        run: |
+          sleep 10
+          curl -fsS "https://registry.modelcontextprotocol.io/v0/servers?search=io.github.Agent-Maverick/maverick-verify" | jq '.servers[] | {name: .server.name, version: .server.version, remotes: .server.remotes}'
